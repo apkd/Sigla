@@ -327,7 +327,10 @@ impl Store {
     }
 
     pub fn local(path: &Path, cancel: Arc<AtomicBool>) -> Result<Self> {
+        // Discovery runs no repository-configured programs, and later reads use an explicit
+        // `--git-dir` without host configuration, so ownership checks protect nothing here.
         let output = run(Command::new("git")
+            .args(["-c", "safe.directory=*"])
             .arg("-C")
             .arg(path)
             .args(["rev-parse", "--absolute-git-dir"])
@@ -337,7 +340,9 @@ impl Store {
             .env_remove("GIT_OBJECT_DIRECTORY")
             .env_remove("GIT_ALTERNATE_OBJECT_DIRECTORIES")
             .env_remove("GIT_SHALLOW_FILE")
-            .env_remove("GIT_CONFIG_COUNT"))?;
+            .env_remove("GIT_CONFIG_COUNT")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null"))?;
         let path = PathBuf::from(std::str::from_utf8(&output)?.trim()).canonicalize()?;
         Ok(Self::new(path, None, None, cancel))
     }
